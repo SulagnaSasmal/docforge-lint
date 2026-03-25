@@ -1,0 +1,22 @@
+content_dir: ./docs
+style_guide: Microsoft
+rules:
+  documentation: true
+  ux: true
+  api: true
+  extraction: true
+score_threshold: 80
+fail_on: error
+frontmatter:
+  required:
+    - title
+    - description
+    - topic_type
+  topic_types:
+    - concept
+    - task
+    - reference
+    - tutorial
+    - troubleshoot
+terminology:
+  terms_file: ./rules/terminology.yml

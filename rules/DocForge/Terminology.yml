@@ -1,0 +1,9 @@
+extends: substitution
+message: "Use '%s' instead of '%s'."
+level: error
+ignorecase: true
+swap:
+  log in: sign in
+  login: sign in
+  click: select
+  tap: select

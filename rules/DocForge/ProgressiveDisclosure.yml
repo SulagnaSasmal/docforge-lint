@@ -1,0 +1,6 @@
+extends: existence
+message: "This topic may be too dense for its topic type."
+level: warning
+scope: text
+tokens:
+  - '.{12000,}'

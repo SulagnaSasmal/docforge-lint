@@ -1,0 +1,7 @@
+extends: existence
+message: "Task topics should lead with an action-oriented opening."
+level: error
+scope: paragraph
+tokens:
+  - '^This task'
+  - '^In this task'

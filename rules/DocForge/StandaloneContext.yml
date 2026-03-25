@@ -1,0 +1,9 @@
+extends: existence
+message: "Avoid context-dependent phrase '%s'."
+level: warning
+ignorecase: true
+tokens:
+  - as described above
+  - see below
+  - the previous section
+  - as mentioned earlier

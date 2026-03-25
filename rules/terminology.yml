@@ -1,0 +1,9 @@
+terms:
+  - canonical: sign in
+    variants:
+      - log in
+      - login
+  - canonical: select
+    variants:
+      - click
+      - tap
