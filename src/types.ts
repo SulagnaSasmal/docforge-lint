@@ -57,6 +57,35 @@ export interface SemanticConfig {
   api_key?: string;
 }
 
+// ── Drift config ──────────────────────────────────────────────────────────────
+
+export interface DriftStrategiesConfig {
+  explicit: boolean;
+  conventional: boolean;
+  frontmatter: boolean;
+}
+
+export interface DriftRiskThresholdsConfig {
+  high_days_stale: number;
+  medium_days_stale: number;
+}
+
+export interface DriftNotificationsConfig {
+  github_issues: boolean;
+  slack_webhook: string | null;
+}
+
+export interface DriftConfig {
+  enabled: boolean;
+  code_dir: string;
+  docs_dir: string;
+  mapping_file: string;
+  strategies: DriftStrategiesConfig;
+  risk_thresholds: DriftRiskThresholdsConfig;
+  notifications: DriftNotificationsConfig;
+  ignore_code: string[];
+}
+
 export interface DocHealthConfig {
   content_dir: string;
   style_guide: string;
@@ -66,6 +95,7 @@ export interface DocHealthConfig {
   terminology: TerminologyConfig;
   ignore: string[];
   semantic?: SemanticConfig;
+  drift?: DriftConfig;
 }
 
 export interface ConfigLoadResult {
@@ -184,6 +214,71 @@ export interface LintCommandOptions {
   noVale?: boolean;
   configPath?: string;
   semantic?: boolean;
+}
+
+// ── Drift types ───────────────────────────────────────────────────────────────
+
+export type DriftRiskLevel = "HIGH" | "MEDIUM" | "LOW";
+export type CodeChangeType = "api-change" | "implementation" | "format";
+export type MappingStrategy = "explicit" | "conventional" | "frontmatter";
+
+export interface CommitInfo {
+  hash: string;
+  date: string;
+  message: string;
+  author: string;
+}
+
+export interface CodeChange {
+  file: string;
+  changeType: "added" | "modified" | "renamed" | "deleted";
+  commits: CommitInfo[];
+  diffClassification: CodeChangeType;
+  newExports: string[];
+  removedExports: string[];
+  signatureChanged: boolean;
+}
+
+export interface DocCodeMapping {
+  docFile: string;
+  codeFiles: string[];
+  strategies: MappingStrategy[];
+  lastDocUpdate?: string;
+  lastCodeUpdate?: string;
+}
+
+export interface DriftMappingFile {
+  version: string;
+  createdAt: string;
+  lastChecked?: string;
+  mappings: DocCodeMapping[];
+}
+
+export interface DriftHistoryEntry {
+  timestamp: string;
+  high: number;
+  medium: number;
+  low: number;
+  total: number;
+}
+
+export interface DriftResult {
+  docFile: string;
+  riskLevel: DriftRiskLevel;
+  codeChanges: CodeChange[];
+  daysSinceDocUpdate: number;
+  daysSinceCodeChange: number;
+  commitCount: number;
+  reasons: string[];
+}
+
+export interface DriftReport {
+  since: string;
+  checkedAt: string;
+  results: DriftResult[];
+  summary: { high: number; medium: number; low: number; total: number };
+  history?: DriftHistoryEntry[];
+  warnings: string[];
 }
 
 // ── Errors ────────────────────────────────────────────────────────────────────

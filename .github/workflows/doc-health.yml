@@ -1,0 +1,109 @@
+# .github/workflows/doc-health.yml
+#
+# Documentation Health Check
+# Runs on PRs that touch src/ or docs/. Reports lint score,
+# drift risks (docs out of sync with code), and enforces a
+# minimum score threshold.
+#
+# Exit codes:
+#   dochealth lint     → 0 = pass, 1 = below threshold
+#   dochealth drift    → 0 = no drift, 1 = LOW/MEDIUM, 3 = HIGH drift
+#   dochealth score    → 0 = pass, 1 = fail
+
+name: Documentation Health Check
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'docs/**'
+      - '.dochealth.yml'
+      - '.dochealth-drift.json'
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  doc-health:
+    name: Lint & Score
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout (full history for drift detection)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Required: drift detection needs full git history
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dochealth
+        run: npm install -g @docforge/lint
+
+      # ── Lint ──────────────────────────────────────────────────────────────
+
+      - name: Run dochealth lint
+        id: lint
+        run: dochealth lint --format github
+        continue-on-error: true   # Annotations posted; we capture exit code below
+
+      - name: Check lint score threshold
+        run: dochealth score --threshold 80
+
+      # ── Drift detection ───────────────────────────────────────────────────
+
+      - name: Check documentation drift
+        id: drift
+        if: github.event_name == 'pull_request'
+        run: |
+          dochealth drift check \
+            --since "${{ github.event.pull_request.base.sha }}" \
+            --format github
+        continue-on-error: true
+
+      - name: Fail on HIGH drift risks
+        if: github.event_name == 'pull_request' && steps.drift.outcome == 'failure'
+        run: |
+          echo "::error title=dochealth-drift::HIGH drift risks detected — review docs before merging"
+          exit 1
+
+      # ── On merge: update drift mapping ───────────────────────────────────
+
+      - name: Update drift mapping (main branch only)
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        run: |
+          dochealth drift init --config .dochealth.yml || true
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .dochealth-drift.json || true
+          git diff --staged --quiet || \
+            git commit -m "chore: update dochealth drift mapping [skip ci]"
+          git push || true
+
+  doc-health-semantic:
+    name: Semantic Analysis (optional)
+    runs-on: ubuntu-latest
+    if: vars.DOCHEALTH_API_KEY != ''
+    needs: doc-health
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dochealth
+        run: npm install -g @docforge/lint
+
+      - name: Run semantic analysis
+        env:
+          DOCHEALTH_API_KEY: ${{ vars.DOCHEALTH_API_KEY }}
+        run: dochealth lint --semantic --format github

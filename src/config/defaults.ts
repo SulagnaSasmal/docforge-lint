@@ -1,4 +1,4 @@
-import type { DocHealthConfig, SemanticConfig } from "../types.js";
+import type { DocHealthConfig, DriftConfig, SemanticConfig } from "../types.js";
 
 export const SEMANTIC_DEFAULTS: SemanticConfig = {
   enabled: false,
@@ -18,6 +18,31 @@ export const SEMANTIC_DEFAULTS: SemanticConfig = {
   budget: {
     max_cost_per_run: 0.5
   }
+};
+
+export const DRIFT_DEFAULTS: DriftConfig = {
+  enabled: false,
+  code_dir: "./src",
+  docs_dir: "./docs",
+  mapping_file: ".dochealth-drift.json",
+  strategies: {
+    explicit: true,
+    conventional: true,
+    frontmatter: true
+  },
+  risk_thresholds: {
+    high_days_stale: 90,
+    medium_days_stale: 30
+  },
+  notifications: {
+    github_issues: false,
+    slack_webhook: null
+  },
+  ignore_code: [
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "**/migrations/**"
+  ]
 };
 
 export const DEFAULT_CONFIG: DocHealthConfig = {
@@ -87,6 +112,25 @@ export function mergeConfig(input?: Partial<DocHealthConfig>): DocHealthConfig {
             ...SEMANTIC_DEFAULTS.budget,
             ...(input.semantic.budget ?? {})
           }
+        }
+      : undefined,
+    drift: input?.drift
+      ? {
+          ...DRIFT_DEFAULTS,
+          ...input.drift,
+          strategies: {
+            ...DRIFT_DEFAULTS.strategies,
+            ...(input.drift.strategies ?? {})
+          },
+          risk_thresholds: {
+            ...DRIFT_DEFAULTS.risk_thresholds,
+            ...(input.drift.risk_thresholds ?? {})
+          },
+          notifications: {
+            ...DRIFT_DEFAULTS.notifications,
+            ...(input.drift.notifications ?? {})
+          },
+          ignore_code: input.drift.ignore_code ?? DRIFT_DEFAULTS.ignore_code
         }
       : undefined
   };

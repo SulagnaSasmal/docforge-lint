@@ -9,6 +9,18 @@ import { runScoreCommand } from "./commands/score.js";
 import { runAuthSetCommand, runAuthTestCommand, runAuthStatusCommand, runAuthRemoveCommand } from "./commands/auth.js";
 import { runCacheClearCommand, runCacheStatusCommand } from "./commands/cache-cmd.js";
 import { runUsageCommand } from "./commands/usage.js";
+import { runDriftInitCommand } from "./commands/drift-init.js";
+import { runDriftCheckCommand } from "./commands/drift-check.js";
+import { runDriftMapCommand } from "./commands/drift-map.js";
+import {
+  runDriftWatchInstall,
+  runDriftWatchUninstall,
+  runDriftWatchStatus,
+  runDriftWatchOnce
+} from "./commands/drift-watch.js";
+import { DRIFT_DEFAULTS } from "./config/defaults.js";
+import { loadConfig } from "./config/loader.js";
+import type { DriftConfig } from "./types.js";
 
 const EXIT = {
   pass: 0,
@@ -39,7 +51,7 @@ const program = new Command();
 program
   .name("dochealth")
   .description("Lint and score Markdown documentation projects")
-  .version("0.2.0");
+  .version("0.3.0");
 
 // ── lint ──────────────────────────────────────────────────────────────────────
 
@@ -217,6 +229,93 @@ program
   .option("--reset", "Reset the cumulative usage counter")
   .action((opts: { reset?: boolean }) => {
     runUsageCommand(process.cwd(), opts.reset);
+  });
+
+// ── drift ─────────────────────────────────────────────────────────────────────
+
+const drift = program
+  .command("drift")
+  .description("Detect documentation drift: docs that may be out of sync with code");
+
+drift
+  .command("init")
+  .description("Scan docs and code, build initial doc-to-code mapping (.dochealth-drift.json)")
+  .option("--config <path>", "Path to config file")
+  .action(async (opts: { config?: string }) => {
+    try {
+      const cwd = process.cwd();
+      const { config } = loadConfig(cwd, undefined, opts.config);
+      const driftConfig: DriftConfig = { ...DRIFT_DEFAULTS, ...(config.drift ?? {}) };
+      await runDriftInitCommand(cwd, driftConfig);
+    } catch (error) {
+      handleError(error);
+    }
+  });
+
+drift
+  .command("check")
+  .description("Check for drift since a date or commit (default: last check)")
+  .option("--since <ref>", "Date (YYYY-MM-DD) or commit hash to check since")
+  .option("--format <format>", "Output format: pretty | json | github | html | watch", "pretty")
+  .option("--config <path>", "Path to config file")
+  .action(async (opts: { since?: string; format?: string; config?: string }) => {
+    try {
+      const cwd = process.cwd();
+      const { config } = loadConfig(cwd, undefined, opts.config);
+      const driftConfig: DriftConfig = { ...DRIFT_DEFAULTS, ...(config.drift ?? {}) };
+      const { report, output } = await runDriftCheckCommand(cwd, driftConfig, {
+        since: opts.since,
+        format: (opts.format as "pretty" | "json" | "github" | "html") ?? "pretty"
+      });
+      process.stdout.write(output + "\n");
+      process.exit(report.summary.high > 0 ? 3 : report.summary.total > 0 ? 1 : 0);
+    } catch (error) {
+      handleError(error);
+    }
+  });
+
+drift
+  .command("map")
+  .description("Print the current doc-to-code mapping as a table")
+  .option("--config <path>", "Path to config file")
+  .action(async (opts: { config?: string }) => {
+    try {
+      const cwd = process.cwd();
+      const { config } = loadConfig(cwd, undefined, opts.config);
+      const driftConfig: DriftConfig = { ...DRIFT_DEFAULTS, ...(config.drift ?? {}) };
+      runDriftMapCommand(cwd, driftConfig);
+    } catch (error) {
+      handleError(error);
+    }
+  });
+
+const driftWatch = drift
+  .command("watch")
+  .description(
+    "Manage a Git post-commit hook that reports drift on every commit. " +
+      "Without flags, shows current status."
+  )
+  .option("--install", "Install drift check as a post-commit hook")
+  .option("--uninstall", "Remove the drift post-commit hook")
+  .option("--run", "Run a one-shot drift check (used internally by the hook)")
+  .option("--config <path>", "Path to config file")
+  .action(async (opts: { install?: boolean; uninstall?: boolean; run?: boolean; config?: string }) => {
+    try {
+      const cwd = process.cwd();
+      if (opts.install) {
+        runDriftWatchInstall(cwd);
+      } else if (opts.uninstall) {
+        runDriftWatchUninstall(cwd);
+      } else if (opts.run) {
+        const { config } = loadConfig(cwd, undefined, opts.config);
+        const driftConfig: DriftConfig = { ...DRIFT_DEFAULTS, ...(config.drift ?? {}) };
+        await runDriftWatchOnce(cwd, driftConfig);
+      } else {
+        runDriftWatchStatus(cwd);
+      }
+    } catch (error) {
+      handleError(error);
+    }
   });
 
 // ── helpers ───────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 {
   "name": "@docforge/lint",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "CLI linter for documentation health — scores Markdown projects against style, structure, and terminology rules",
   "type": "module",
   "bin": {
@@ -41,6 +41,7 @@
     "fast-glob": "^3.3.3",
     "glob": "^11.0.3",
     "gray-matter": "^4.0.3",
+    "simple-git": "^3.35.2",
     "yaml": "^2.8.1"
   },
   "devDependencies": {
