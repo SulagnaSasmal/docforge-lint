@@ -1,115 +1,370 @@
-# docforge-lint
+# dochealth
 
-`@docforge/lint` is a TypeScript-based Node.js CLI for linting Markdown documentation projects. It validates frontmatter, runs DocForge-specific custom rules, integrates with Vale when available, and scores projects against a configurable quality threshold.
+**Lint and score Markdown documentation projects against style, structure, and terminology rules.**
 
-## Features
+`dochealth` analyses your docs directory, flags structural issues, wrong terminology, and heading problems, then gives every file a score out of 100. Use it locally or in CI/CD to enforce a minimum quality threshold.
 
-- `docforge lint` to lint an entire docs tree or a single file
-- `docforge init` to scaffold `.docforge.yml` and starter rules
-- `docforge stats` to report project size, topic type coverage, and score
-- Built-in scoring: `100 - deductions` where `error=-5`, `warning=-2`, `info=-0.5`
-- Automatic fallback to custom rules when Vale is unavailable
+---
 
 ## Install
 
 ```bash
-npm install
-npm run build
+npm install -g @docforge/lint
 ```
+
+---
+
+## Quick start
+
+```bash
+# 1. Scaffold config files in your repo
+dochealth init
+
+# 2. Lint all docs and see a scored report
+dochealth lint
+
+# 3. Print score only (great for CI)
+dochealth score
+```
+
+---
 
 ## Commands
 
-### `docforge lint`
+### `dochealth lint [path]`
 
-Lint all Markdown files under the configured `content_dir`:
-
-```bash
-docforge lint
-```
-
-Lint a single file:
+Lint all Markdown files under `content_dir` (or a specific path/file).
 
 ```bash
-docforge lint docs/get-started.md
+dochealth lint
+dochealth lint docs/get-started.md
+dochealth lint --format json
+dochealth lint --fix
 ```
 
-Options:
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--format <pretty\|json\|github\|html>` | Output format | `pretty` |
+| `--threshold <n>` | Minimum passing score | config value |
+| `--fix` | Auto-fix safe issues (terminology swaps only) | — |
+| `--rule <name>` | Run only the specified rule | — |
+| `--ignore <glob>` | Extra glob patterns to ignore (repeatable) | — |
+| `--no-vale` | Skip Vale integration for this run | — |
+| `--config <path>` | Path to a custom config file | — |
 
-- `--fix` runs Vale with `--fix` when Vale is installed
-- `--format pretty|json|github` controls output rendering
-- `--threshold <number>` overrides `score_threshold` for the run
+**Exit codes**
 
-Exit codes:
+| Code | Meaning |
+|------|---------|
+| `0` | Score meets or exceeds threshold |
+| `1` | Score is below threshold |
+| `2` | Runtime error (missing directory, missing file) |
+| `4` | Configuration error |
 
-- `0`: score meets or exceeds threshold
-- `1`: lint run completed but project score is below threshold
-- `2`: build/runtime error such as missing docs directory or missing file
-- `4`: configuration error
+---
 
-### `docforge init`
+### `dochealth init`
 
-Creates a starter `.docforge.yml` and copies the bundled `rules/` directory into the current working directory.
+Interactive setup. Creates `.dochealth.yml`, `terminology.yml`, and a starter `rules/` directory.
 
 ```bash
-docforge init
+dochealth init
 ```
 
-### `docforge stats`
+Prompts:
+- Which style guide? (Microsoft / Google / Custom)
+- Content directory path?
+- Enable Vale integration?
 
-Prints pages, words, topic types, findings by severity, and aggregate score.
+---
+
+### `dochealth score [path]`
+
+Print only the numeric score summary — no individual findings. Designed for CI pipelines.
 
 ```bash
-docforge stats
+dochealth score
+dochealth score --threshold 90
+dochealth score --format json
 ```
+
+Exit code `0` = pass, `1` = fail.
+
+---
+
+### `dochealth stats [path]`
+
+Print project-level statistics.
+
+```bash
+dochealth stats
+dochealth stats --format json
+```
+
+Output includes:
+- Total files and total word count
+- Files grouped by `topic_type`
+- Average project score
+- Top 5 most-violated rules
+- 5 lowest-scoring files
+
+---
 
 ## Configuration
 
-Example `.docforge.yml`:
+Place a `.dochealth.yml` file at the root of your project (or run `dochealth init`).
 
 ```yaml
 content_dir: ./docs
-style_guide: Microsoft
+style_guide: microsoft
+
 rules:
-  documentation: true
-  ux: true
-  api: true
-  extraction: true
-score_threshold: 80
-fail_on: error
+  structural: true
+  terminology: true
+  vale: auto          # auto = use Vale if installed; skip silently if not
+
+score:
+  threshold: 80
+  weights:
+    error: -5
+    warning: -2
+    suggestion: -0.5
+
 frontmatter:
   required: [title, description, topic_type]
   topic_types: [concept, task, reference, tutorial, troubleshoot]
+
 terminology:
-  terms_file: ./rules/terminology.yml
+  file: ./terminology.yml
+
+ignore:
+  - "**/node_modules/**"
+  - "**/CHANGELOG.md"
 ```
 
-If no `.docforge.yml` exists, the CLI uses these defaults automatically.
+### Config reference
 
-## Frontmatter Validation
+| Key | Type | Description |
+|-----|------|-------------|
+| `content_dir` | `string` | Root directory for Markdown files |
+| `style_guide` | `string` | `microsoft`, `google`, or `custom` |
+| `rules.structural` | `boolean` | Enable built-in structural rules |
+| `rules.terminology` | `boolean` | Enable terminology checking |
+| `rules.vale` | `boolean \| "auto"` | Enable Vale integration |
+| `score.threshold` | `number` | Minimum score to pass (0–100) |
+| `score.weights.error` | `number` | Score deduction per error (negative) |
+| `score.weights.warning` | `number` | Score deduction per warning (negative) |
+| `score.weights.suggestion` | `number` | Score deduction per suggestion (negative) |
+| `frontmatter.required` | `string[]` | Required frontmatter fields |
+| `frontmatter.topic_types` | `string[]` | Valid values for `topic_type` |
+| `terminology.file` | `string` | Path to the terminology YAML file |
+| `ignore` | `string[]` | Glob patterns to exclude |
 
-Required fields:
+---
 
-- `title` as string
-- `description` as string
-- `topic_type` as one of `concept`, `task`, `reference`, `tutorial`, `troubleshoot`
+## Rules
 
-Optional fields aren't enforced, but this tool is designed to coexist with fields such as `audience`, `version`, `sidebar_position`, `tags`, and `last_updated`.
+### `structural/task-first` — severity: **error**
 
-## Custom Rules
+For files with `topic_type: task`, the first paragraph after the H1 heading must start with an imperative verb (e.g. `Install`, `Configure`, `Run`) or a `To <verb>` phrase.
 
-- `TaskFirst`: errors when a task topic doesn't open with an imperative action or `To <verb>` phrasing
-- `Terminology`: errors when variants from `rules/terminology.yml` appear instead of canonical terms
-- `ProgressiveDisclosure`: warns when `reference` topics exceed 2500 words or `task` topics exceed 1500 words
-- `StandaloneContext`: warns on phrases like `as described above`, `see below`, and `the previous section`
-
-## Vale Integration
-
-If Vale is installed and on `PATH`, `docforge lint` runs Vale with JSON output and merges those results with DocForge findings. If Vale is missing, the CLI emits a warning and continues with custom rules only.
-
-## Development
-
-```bash
-npm run check
-npm run build
-node dist/cli.js lint --format pretty
+**Bad:**
+```markdown
+---
+topic_type: task
+---
+# Install the CLI
+This guide explains how to install the CLI on your machine.
 ```
+
+**Good:**
+```markdown
+---
+topic_type: task
+---
+# Install the CLI
+Install the CLI globally using npm.
+```
+
+---
+
+### `structural/heading-hierarchy` — severity: **warning**
+
+- No skipped heading levels (e.g. H1 → H3 without H2)
+- Only one H1 per file
+- H1 must match or closely relate to the frontmatter `title`
+
+**Bad:**
+```markdown
+# My Title
+
+### Skipped H2
+```
+
+**Good:**
+```markdown
+# My Title
+
+## Section
+
+### Subsection
+```
+
+---
+
+### `structural/standalone-context` — severity: **warning**
+
+Flags phrases that assume a fixed reading order and break standalone usability:
+
+| Flagged phrase |
+|----------------|
+| as described above |
+| as mentioned earlier |
+| see below |
+| the previous section |
+| the following section |
+| as we discussed |
+| refer to the above |
+| noted previously |
+
+**Bad:**
+```markdown
+As described above, configure the auth settings first.
+```
+
+**Good:**
+```markdown
+See [Configure authentication](./auth.md) for instructions.
+```
+
+---
+
+### `structural/progressive-disclosure` — severity: **warning** / **error**
+
+Word count limits by `topic_type`:
+
+| Type | Warn at | Error at (1.5×) |
+|------|---------|-----------------|
+| `task` | 1 500 | 2 250 |
+| `concept` | 2 000 | 3 000 |
+| `reference` | 2 500 | 3 750 |
+| `tutorial` | 3 000 | 4 500 |
+| `troubleshoot` | 1 000 | 1 500 |
+
+---
+
+### `terminology/canonical` — severity: **error**
+
+Reads canonical terms from `terminology.yml` and flags any variant usage.
+
+```yaml
+# terminology.yml
+terms:
+  - canonical: "dbt Cloud"
+    variants: ["dbt cloud", "DBT Cloud", "dbt-cloud"]
+  - canonical: "data warehouse"
+    variants: ["data-warehouse", "datawarehouse", "DWH"]
+```
+
+Use `--fix` to automatically replace variants with canonical forms.
+
+---
+
+## Scoring
+
+Each file starts at **100**. Each finding deducts points:
+
+| Severity | Default deduction |
+|----------|-------------------|
+| error | −5 |
+| warning | −2 |
+| suggestion | −0.5 |
+
+Score floors at **0** (never negative).
+
+**Project score** = mean of all file scores, rounded to 1 decimal.
+
+Deduction values are configurable via `score.weights` in `.dochealth.yml`.
+
+---
+
+## Vale integration
+
+If [Vale](https://vale.sh) is installed, `dochealth` automatically runs it with `rules: vale: auto`. Vale findings are merged into the same report and contribute to the file score.
+
+To use the bundled DocHealth rule set with Vale, copy the `rules/DocHealth` directory to your Vale styles path and reference it in `.vale.ini`:
+
+```ini
+StylesPath = rules
+MinAlertLevel = suggestion
+
+[*.md]
+BasedOnStyles = DocHealth
+```
+
+---
+
+## CI/CD integration
+
+### GitHub Actions
+
+```yaml
+name: Docs health check
+
+on: [push, pull_request]
+
+jobs:
+  dochealth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dochealth
+        run: npm install -g @docforge/lint
+
+      - name: Lint docs (GitHub annotations)
+        run: dochealth lint --format github --threshold 80
+
+      - name: Score gate (fails build if below threshold)
+        run: dochealth score --threshold 80
+```
+
+---
+
+## Contributing
+
+1. Fork the repository
+2. Install dependencies: `npm install`
+3. Run the test suite: `npm test`
+4. Build: `npm run build`
+5. Link locally: `npm link`
+6. Test the CLI: `dochealth --help`
+
+### Project structure
+
+```
+src/
+├── cli.ts                    Entry point (Commander.js)
+├── commands/                 One file per CLI command
+├── config/                   Config loading and defaults
+├── parser/                   File discovery and frontmatter parsing
+├── rules/
+│   ├── engine.ts             Orchestrates all rules
+│   ├── structural/           Built-in structural rules (task-first, heading-hierarchy, standalone-context, progressive-disclosure)
+│   ├── terminology/          Terminology checker and loader
+│   └── vale-bridge/          Vale CLI integration
+├── scorer/                   Scoring logic
+└── reporter/                 Output formatters (pretty, JSON, GitHub, HTML)
+```
+
+Pull requests are welcome. For major changes, please open an issue first to discuss the approach.
+
+---
+
+## License
+
+MIT

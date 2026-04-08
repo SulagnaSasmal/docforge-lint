@@ -1,39 +1,81 @@
-export type Severity = "error" | "warning" | "info";
+export type Severity = "error" | "warning" | "suggestion";
 
-export type OutputFormat = "pretty" | "json" | "github";
+export type OutputFormat = "pretty" | "json" | "github" | "html";
 
-export interface RuleToggleConfig {
-  documentation: boolean;
-  ux: boolean;
-  api: boolean;
-  extraction: boolean;
+// ── Config ────────────────────────────────────────────────────────────────────
+
+export interface ScoreWeights {
+  error: number;
+  warning: number;
+  suggestion: number;
 }
 
-export interface FrontmatterRuleConfig {
+export interface ScoreConfig {
+  threshold: number;
+  weights: ScoreWeights;
+}
+
+export interface RulesConfig {
+  structural: boolean;
+  terminology: boolean;
+  vale: boolean | "auto";
+}
+
+export interface FrontmatterConfig {
   required: string[];
   topic_types: string[];
 }
 
 export interface TerminologyConfig {
-  terms_file: string;
+  file: string;
 }
 
-export interface DocforgeConfig {
+export interface SemanticRulesConfig {
+  "topic-type-drift": boolean;
+  "prerequisite-completeness": boolean;
+  "audience-mismatch": boolean;
+  "api-doc-completeness": boolean;
+  "ai-readiness-score": boolean;
+}
+
+export interface SemanticCacheConfig {
+  enabled: boolean;
+  ttl_days: number;
+}
+
+export interface SemanticBudgetConfig {
+  max_cost_per_run: number;
+}
+
+export interface SemanticConfig {
+  enabled: boolean;
+  provider: "anthropic" | "openai";
+  model: string;
+  rules: SemanticRulesConfig;
+  cache: SemanticCacheConfig;
+  budget: SemanticBudgetConfig;
+  api_key?: string;
+}
+
+export interface DocHealthConfig {
   content_dir: string;
   style_guide: string;
-  rules: RuleToggleConfig;
-  score_threshold: number;
-  fail_on: Severity;
-  frontmatter: FrontmatterRuleConfig;
+  rules: RulesConfig;
+  score: ScoreConfig;
+  frontmatter: FrontmatterConfig;
   terminology: TerminologyConfig;
+  ignore: string[];
+  semantic?: SemanticConfig;
 }
 
 export interface ConfigLoadResult {
-  config: DocforgeConfig;
+  config: DocHealthConfig;
   filepath?: string;
   usedDefaults: boolean;
   warnings: string[];
 }
+
+// ── Parsed document ───────────────────────────────────────────────────────────
 
 export interface ParsedDocument {
   filePath: string;
@@ -44,6 +86,15 @@ export interface ParsedDocument {
   wordCount: number;
 }
 
+// ── Findings ──────────────────────────────────────────────────────────────────
+
+export interface TermFix {
+  original: string;
+  replacement: string;
+  offset: number;
+  length: number;
+}
+
 export interface Finding {
   ruleId: string;
   message: string;
@@ -52,9 +103,12 @@ export interface Finding {
   relativePath: string;
   line: number;
   column: number;
-  source: "frontmatter" | "custom" | "vale";
+  source: "frontmatter" | "structural" | "terminology" | "vale" | "semantic";
   suggestion?: string;
+  fix?: TermFix;
 }
+
+// ── Lint results ──────────────────────────────────────────────────────────────
 
 export interface FileLintResult {
   filePath: string;
@@ -64,18 +118,40 @@ export interface FileLintResult {
   topicType?: string;
   title?: string;
   findings: Finding[];
+  aiReadinessScore?: number;
+}
+
+export interface RuleViolation {
+  ruleId: string;
+  count: number;
 }
 
 export interface ProjectStats {
-  pages: number;
-  words: number;
-  topicTypes: Record<string, number>;
-  aggregateScore: number;
+  totalFiles: number;
+  totalWords: number;
+  filesByTopicType: Record<string, number>;
+  averageScore: number;
   findingsBySeverity: Record<Severity, number>;
+  topViolatedRules: RuleViolation[];
+  lowestScoringFiles: FileLintResult[];
+}
+
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  estimatedCostUsd: number;
+  runsFromCache: number;
+}
+
+export interface ScoreHistoryEntry {
+  timestamp: string;
+  aggregateScore: number;
+  totalFiles: number;
+  findingsCount: number;
 }
 
 export interface LintSummary {
-  config: DocforgeConfig;
+  config: DocHealthConfig;
   configPath?: string;
   usedDefaultConfig: boolean;
   files: FileLintResult[];
@@ -84,12 +160,17 @@ export interface LintSummary {
   passed: boolean;
   warnings: string[];
   stats: ProjectStats;
+  semanticUsage?: TokenUsage;
+  scoreHistory?: ScoreHistoryEntry[];
 }
+
+// ── Rule context ──────────────────────────────────────────────────────────────
 
 export interface RuleContext {
   cwd: string;
-  config: DocforgeConfig;
+  config: DocHealthConfig;
   fix: boolean;
+  ruleFilter?: string;
 }
 
 export interface LintCommandOptions {
@@ -97,22 +178,30 @@ export interface LintCommandOptions {
   fix: boolean;
   threshold?: number;
   filePath?: string;
+  format?: OutputFormat;
+  rule?: string;
+  ignoreGlobs?: string[];
+  noVale?: boolean;
+  configPath?: string;
+  semantic?: boolean;
 }
 
-export interface StatsResult {
-  summary: LintSummary;
-}
+// ── Errors ────────────────────────────────────────────────────────────────────
 
-export class DocforgeConfigError extends Error {
+export class DocHealthConfigError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "DocforgeConfigError";
+    this.name = "DocHealthConfigError";
   }
 }
 
-export class DocforgeBuildError extends Error {
+export class DocHealthBuildError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "DocforgeBuildError";
+    this.name = "DocHealthBuildError";
   }
 }
+
+// Legacy aliases so imports from old code still resolve during migration
+export { DocHealthConfigError as DocforgeConfigError };
+export { DocHealthBuildError as DocforgeBuildError };

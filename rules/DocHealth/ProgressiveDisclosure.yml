@@ -1,0 +1,12 @@
+# Note: Vale does not natively support per-topic-type word limits.
+# dochealth enforces this rule via its built-in structural engine.
+# This placeholder keeps the rule set consistent for Vale integration.
+extends: script
+message: "Topic exceeds recommended word count. Split into smaller topics."
+level: warning
+script: |
+  local stats = require("stats")
+  local words = stats.words
+  if words > 3000 then
+    return {{match = tostring(words) .. " words", line = 1, col = 1}}
+  end

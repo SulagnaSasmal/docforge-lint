@@ -1,0 +1,25 @@
+content_dir: ./docs
+style_guide: microsoft
+
+rules:
+  structural: true
+  terminology: true
+  vale: auto          # auto = use Vale if installed; skip silently if not
+
+score:
+  threshold: 80
+  weights:
+    error: -5
+    warning: -2
+    suggestion: -0.5
+
+frontmatter:
+  required: [title, description, topic_type]
+  topic_types: [concept, task, reference, tutorial, troubleshoot]
+
+terminology:
+  file: ./terminology.yml
+
+ignore:
+  - "**/node_modules/**"
+  - "**/CHANGELOG.md"

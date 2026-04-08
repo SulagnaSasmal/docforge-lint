@@ -1,0 +1,21 @@
+# Terminology enforcement placeholder for Vale integration.
+# dochealth enforces terminology via its built-in terminology engine
+# using the terms defined in terminology.yml.
+# This file can be extended with Vale's substitution rule format:
+#
+# extends: substitution
+# message: "Use '%s' instead of '%s'."
+# level: error
+# swap:
+#   dbt cloud: dbt Cloud
+#   DBT Cloud: dbt Cloud
+extends: substitution
+message: "Use '%s' instead of '%s'."
+level: error
+ignorecase: false
+swap:
+  dbt cloud: dbt Cloud
+  DBT Cloud: dbt Cloud
+  dbt-cloud: dbt Cloud
+  datawarehouse: data warehouse
+  data-warehouse: data warehouse

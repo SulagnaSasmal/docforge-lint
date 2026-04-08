@@ -17,7 +17,7 @@ export function parseMarkdownFile(filePath: string, cwd: string): ParsedDocument
     relativePath: path.relative(cwd, filePath),
     raw,
     content: parsed.content,
-    frontmatter: parsed.data,
+    frontmatter: parsed.data as Record<string, unknown>,
     wordCount: countWords(parsed.content)
   };
 }

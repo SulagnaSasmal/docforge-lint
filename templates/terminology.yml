@@ -1,0 +1,24 @@
+# Canonical terminology list for dochealth
+# Add your project-specific terms and their non-canonical variants here.
+# dochealth will flag any variant usage and can auto-fix with --fix.
+#
+# Format:
+#   terms:
+#     - canonical: "Preferred Term"
+#       variants: ["wrong term", "Wrong Term", "wrong-term"]
+
+terms:
+  - canonical: "dbt Cloud"
+    variants: ["dbt cloud", "DBT Cloud", "dbt-cloud", "dbtcloud"]
+
+  - canonical: "data warehouse"
+    variants: ["data-warehouse", "datawarehouse", "DWH", "data-wharehouse"]
+
+  - canonical: "API key"
+    variants: ["api key", "API Key", "apikey", "api-key"]
+
+  - canonical: "set up"
+    variants: ["setup"]          # "setup" is a noun; "set up" is the verb form
+
+  - canonical: "sign in"
+    variants: ["signin", "sign-in", "log in", "login", "log-in"]

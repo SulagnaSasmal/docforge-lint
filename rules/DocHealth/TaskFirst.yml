@@ -1,0 +1,18 @@
+extends: existence
+message: "Task topics should lead with an imperative verb or 'To <verb>' phrase, not '%s'."
+level: error
+scope: text
+tokens:
+  - '^This task'
+  - '^In this task'
+  - '^This guide'
+  - '^In this guide'
+  - '^This tutorial'
+  - '^This document'
+  - '^This page'
+  - '^The purpose of'
+  - '^Here you will'
+  - '^You will learn'
+  - '^You will be'
+  - '^We will show'
+  - '^We are going to'
