@@ -41,8 +41,11 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - name: Install dochealth
-        run: npm install -g @docforge/lint
+      - name: Build and link dochealth from this repository
+        run: |
+          npm ci
+          npm run build
+          npm link
 
       # ── Lint ──────────────────────────────────────────────────────────────
 
@@ -100,8 +103,11 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - name: Install dochealth
-        run: npm install -g @docforge/lint
+      - name: Build and link dochealth from this repository
+        run: |
+          npm ci
+          npm run build
+          npm link
 
       - name: Run semantic analysis
         env:

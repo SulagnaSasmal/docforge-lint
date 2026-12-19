@@ -8,8 +8,20 @@
 
 ## Install
 
+You need Git and Node.js 20 or later. Build the CLI from source, then link it so that you can run `dochealth` in any folder:
+
 ```bash
-npm install -g @docforge/lint
+git clone https://github.com/SulagnaSasmal/docforge-lint.git
+cd docforge-lint
+npm ci
+npm run build
+npm link
+```
+
+Check that it works:
+
+```bash
+dochealth --version
 ```
 
 ---
@@ -324,7 +336,12 @@ jobs:
           node-version: "20"
 
       - name: Install dochealth
-        run: npm install -g @docforge/lint
+        run: |
+          git clone --depth 1 https://github.com/SulagnaSasmal/docforge-lint.git "$RUNNER_TEMP/docforge-lint"
+          cd "$RUNNER_TEMP/docforge-lint"
+          npm ci
+          npm run build
+          npm link
 
       - name: Lint docs (GitHub annotations)
         run: dochealth lint --format github --threshold 80
