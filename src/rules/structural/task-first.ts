@@ -1,4 +1,5 @@
 import type { Finding, ParsedDocument, RuleContext } from "../../types.js";
+import { maskCodeBlocks } from "../../parser/mask.js";
 
 export const RULE_ID = "structural/task-first";
 
@@ -41,7 +42,7 @@ interface Paragraph {
 }
 
 function getFirstParagraph(content: string): Paragraph | undefined {
-  const lines = content.split(/\r?\n/);
+  const lines = maskCodeBlocks(content).split(/\r?\n/);
   let inBody = false;
   const paragraph: string[] = [];
   let paragraphLine = 1;
@@ -117,7 +118,7 @@ export function runTaskFirstRule(document: ParsedDocument, _context: RuleContext
       severity: "error",
       filePath: document.filePath,
       relativePath: document.relativePath,
-      line: firstParagraph.line,
+      line: firstParagraph.line + (document.linesBeforeBody ?? 0),
       column: 1,
       source: "structural",
       suggestion:

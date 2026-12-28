@@ -1,4 +1,5 @@
 import type { Finding, ParsedDocument, RuleContext } from "../../types.js";
+import { maskCodeBlocks } from "../../parser/mask.js";
 
 export const RULE_ID = "structural/heading-hierarchy";
 
@@ -8,9 +9,9 @@ interface HeadingNode {
   line: number;
 }
 
-function extractHeadings(content: string): HeadingNode[] {
+function extractHeadings(content: string, linesBefore: number): HeadingNode[] {
   const headings: HeadingNode[] = [];
-  const lines = content.split(/\r?\n/);
+  const lines = maskCodeBlocks(content).split(/\r?\n/);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
@@ -19,7 +20,7 @@ function extractHeadings(content: string): HeadingNode[] {
       headings.push({
         level: match[1]!.length,
         text: match[2]!.trim(),
-        line: i + 1
+        line: i + 1 + linesBefore
       });
     }
   }
@@ -46,7 +47,7 @@ function titlesRelated(a: string, b: string): boolean {
 }
 
 export function runHeadingHierarchyRule(document: ParsedDocument, _context: RuleContext): Finding[] {
-  const headings = extractHeadings(document.content);
+  const headings = extractHeadings(document.content, document.linesBeforeBody ?? 0);
   const findings: Finding[] = [];
 
   const h1s = headings.filter((h) => h.level === 1);

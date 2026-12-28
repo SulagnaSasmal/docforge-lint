@@ -17,25 +17,12 @@ import { validateFrontmatter } from "../parser/validator.js";
 import { calculateFileScore } from "../scorer/calculator.js";
 import { calculateAggregateScore } from "../scorer/aggregator.js";
 import { passesThreshold } from "../scorer/threshold.js";
-import { runTaskFirstRule } from "./structural/task-first.js";
-import { runHeadingHierarchyRule } from "./structural/heading-hierarchy.js";
-import { runStandaloneContextRule } from "./structural/standalone-context.js";
-import { runProgressiveDisclosureRule } from "./structural/progressive-disclosure.js";
+import { deduplicateFindings, runStructuralRules } from "./built-in.js";
 import { runTerminologyRule } from "./terminology/checker.js";
 import { runVale } from "./vale-bridge/runner.js";
 import { runSemanticAnalysis } from "../semantic/runner.js";
 import { appendHistory, readHistory } from "../semantic/cache.js";
 import { formatCostSummary } from "../semantic/cost.js";
-
-function deduplicateFindings(findings: Finding[]): Finding[] {
-  const seen = new Set<string>();
-  return findings.filter((f) => {
-    const key = `${f.ruleId}:${f.line}:${f.column}:${f.message}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
 
 function buildTopViolatedRules(files: FileLintResult[]): RuleViolation[] {
   const counts = new Map<string, number>();
@@ -82,19 +69,6 @@ function shouldRunVale(config: DocHealthConfig, noVale: boolean): boolean {
   if (noVale) return false;
   if (config.rules.vale === false) return false;
   return true; // "auto" or true — runner will skip if Vale is not installed
-}
-
-function runStructuralRules(document: ParsedDocument, context: RuleContext, filter?: string): Finding[] {
-  const rules: Array<(doc: ParsedDocument, ctx: RuleContext) => Finding[]> = [
-    runTaskFirstRule,
-    runHeadingHierarchyRule,
-    runStandaloneContextRule,
-    runProgressiveDisclosureRule
-  ];
-
-  return rules
-    .filter((rule) => !filter || rule.name.includes(filter.replace("structural/", "").replace(/-/g, "")))
-    .flatMap((rule) => rule(document, context));
 }
 
 export async function lintProject(options: LintCommandOptions): Promise<LintSummary> {

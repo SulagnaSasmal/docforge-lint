@@ -114,6 +114,8 @@ export interface ParsedDocument {
   content: string;
   frontmatter: Record<string, unknown>;
   wordCount: number;
+  /** Lines taken up by frontmatter. Findings add this to point at the line in the whole file. */
+  linesBeforeBody?: number;
 }
 
 // ── Findings ──────────────────────────────────────────────────────────────────

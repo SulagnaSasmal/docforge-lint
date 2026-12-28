@@ -205,6 +205,7 @@ Install the CLI globally using npm.
 - No skipped heading levels (e.g. H1 → H3 without H2)
 - Only one H1 per file
 - H1 must match or closely relate to the frontmatter `title`
+- Lines inside code blocks, such as `# comment`, are ignored
 
 **Bad:**
 ```markdown
@@ -277,6 +278,8 @@ terms:
   - canonical: "data warehouse"
     variants: ["data-warehouse", "datawarehouse", "DWH"]
 ```
+
+Text inside code, link targets, and web addresses is ignored.
 
 Use `--fix` to automatically replace variants with canonical forms.
 
@@ -352,6 +355,28 @@ jobs:
 
 ---
 
+## Use it in a web page
+
+You can check one document in the browser, with the same rules and scoring as the CLI. The text stays on the page: nothing is uploaded. Vale and the semantic rules are CLI only.
+
+```bash
+npm run build:browser   # creates dist-browser/dochealth.js
+```
+
+```html
+<script src="dochealth.js"></script>
+<script>
+  const terms = [{ canonical: "select", variants: ["click", "tap"] }]; // optional
+  const { score, findings } = dochealth.checkMarkdown(markdownText, terms);
+</script>
+```
+
+`checkMarkdown` throws an error if the frontmatter isn't valid YAML.
+
+See it working in the [DocForge demo](https://sulagnasasmal.github.io/Documentation-Center-Platform/demo.html).
+
+---
+
 ## Contributing
 
 1. Fork the repository
@@ -366,6 +391,7 @@ jobs:
 ```
 src/
 ├── cli.ts                    Entry point (Commander.js)
+├── browser.ts                Entry point for web pages
 ├── commands/                 One file per CLI command
 ├── config/                   Config loading and defaults
 ├── parser/                   File discovery and frontmatter parsing

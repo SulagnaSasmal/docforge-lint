@@ -24,6 +24,11 @@ describe("standalone-context rule", () => {
     expect(findings[0]!.severity).toBe("warning");
   });
 
+  it("reports overlapping phrases once", () => {
+    const findings = runStandaloneContextRule(makeDoc("As mentioned above, it works. It is covered above.\n"), context);
+    expect(findings.map((f) => f.column)).toEqual([1, 37]);
+  });
+
   it("flags 'as mentioned earlier'", () => {
     const doc = makeDoc("As mentioned earlier, configure the auth settings.\n");
     expect(runStandaloneContextRule(doc, context).length).toBeGreaterThan(0);

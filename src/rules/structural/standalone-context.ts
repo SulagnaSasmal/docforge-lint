@@ -1,4 +1,5 @@
 import type { Finding, ParsedDocument, RuleContext } from "../../types.js";
+import { maskCode } from "../../parser/mask.js";
 
 export const RULE_ID = "structural/standalone-context";
 
@@ -40,27 +41,29 @@ function getLineAndColumn(content: string, index: number): { line: number; colum
 
 export function runStandaloneContextRule(document: ParsedDocument, _context: RuleContext): Finding[] {
   const findings: Finding[] = [];
+  const searchable = maskCode(document.content);
 
-  for (const phrase of CONTEXT_PHRASES) {
-    const regex = new RegExp(`\\b${escapeRegExp(phrase)}\\b`, "gi");
-    for (const match of document.content.matchAll(regex)) {
-      const index = match.index ?? -1;
-      if (index < 0) continue;
+  // Longest first, so "as mentioned above" isn't also reported as "mentioned above"
+  const phrases = [...CONTEXT_PHRASES].sort((a, b) => b.length - a.length).map(escapeRegExp);
+  const regex = new RegExp(`\\b(?:${phrases.join("|")})\\b`, "gi");
 
-      const position = getLineAndColumn(document.content, index);
-      findings.push({
-        ruleId: RULE_ID,
-        message: `Avoid context-dependent phrase "${match[0]}". It assumes a fixed reading order.`,
-        severity: "warning",
-        filePath: document.filePath,
-        relativePath: document.relativePath,
-        line: position.line,
-        column: position.column,
-        source: "structural",
-        suggestion:
-          "Replace with a direct reference to the exact concept, page title, or command — e.g. 'See [Configure authentication](/guide/auth)' instead of 'as described above'."
-      });
-    }
+  for (const match of searchable.matchAll(regex)) {
+    const index = match.index ?? -1;
+    if (index < 0) continue;
+
+    const position = getLineAndColumn(document.content, index);
+    findings.push({
+      ruleId: RULE_ID,
+      message: `Avoid context-dependent phrase "${match[0]}". It assumes a fixed reading order.`,
+      severity: "warning",
+      filePath: document.filePath,
+      relativePath: document.relativePath,
+      line: position.line + (document.linesBeforeBody ?? 0),
+      column: position.column,
+      source: "structural",
+      suggestion:
+        "Replace with a direct reference to the exact concept, page title, or command — e.g. 'See [Configure authentication](/guide/auth)' instead of 'as described above'."
+    });
   }
 
   return findings;
